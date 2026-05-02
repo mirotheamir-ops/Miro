@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stealth Police Game</title>
+<style>
+body { margin:0; overflow:hidden; background:#111; }
+canvas { display:block; }
+#ui {
+  position:absolute;
+  top:10px;
+  left:10px;
+  color:white;
+  font-family:Arial;
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+<div id="ui">Catch all robbers!</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// Player (police)
+let player = {
+  x: 100,
+  y: 100,
+  size: 30,
+  speed: 3
+};
+
+// Robbers (targets)
+let robbers = [
+  {x: 400, y: 200, size: 25, caught: false},
+  {x: 700, y: 400, size: 25, caught: false},
+  {x: 1000, y: 250, size: 25, caught: false}
+];
+
+// Guards (vision enemies)
+let guards = [
+  {x: 500, y: 300, dir: 1, vision: 120},
+  {x: 900, y: 200, dir: -1, vision: 120}
+];
+
+let keys = {};
+let gameOver = false;
+
+// Controls
+window.addEventListener("keydown", e => keys[e.key] = true);
+window.addEventListener("keyup", e => keys[e.key] = false);
+
+// Movement
+function movePlayer() {
+  if(keys["w"]) player.y -= player.speed;
+  if(keys["s"]) player.y += player.speed;
+  if(keys["a"]) player.x -= player.speed;
+  if(keys["d"]) player.x += player.speed;
+}
+
+// Draw player
+function drawPlayer() {
+  ctx.fillStyle = "cyan";
+  ctx.fillRect(player.x, player.y, player.size, player.size);
+}
+
+// Draw robbers
+function drawRobbers() {
+  robbers.forEach(r => {
+    if(!r.caught){
+      ctx.fillStyle = "yellow";
+      ctx.fillRect(r.x, r.y, r.size, r.size);
+    }
+  });
+}
+
+// Draw guards + vision
+function drawGuards() {
+  guards.forEach(g => {
+    // guard
+    ctx.fillStyle = "red";
+    ctx.fillRect(g.x, g.y, 30, 30);
+
+    // vision cone (rectangle for simplicity)
+    ctx.fillStyle = "rgba(255,0,0,0.2)";
+    if(g.dir === 1){
+      ctx.fillRect(g.x, g.y, g.vision, 30);
+    } else {
+      ctx.fillRect(g.x - g.vision, g.y, g.vision, 30);
+    }
+
+    // patrol
+    g.x += g.dir * 1;
+    if(g.x < 200 || g.x > canvas.width - 200) g.dir *= -1;
+  });
+}
+
+// Check detection
+function checkDetection() {
+  guards.forEach(g => {
+    let inVision = false;
+
+    if(g.dir === 1){
+      inVision = player.x > g.x && player.x < g.x + g.vision &&
+                 player.y > g.y && player.y < g.y + 30;
+    } else {
+      inVision = player.x < g.x && player.x > g.x - g.vision &&
+                 player.y > g.y && player.y < g.y + 30;
+    }
+
+    if(inVision){
+      gameOver = true;
+    }
+  });
+}
+
+// Catch robbers
+function catchRobbers() {
+  robbers.forEach(r => {
+    if(!r.caught &&
+       player.x < r.x + r.size &&
+       player.x + player.size > r.x &&
+       player.y < r.y + r.size &&
+       player.y + player.size > r.y
+    ){
+      r.caught = true;
+    }
+  });
+}
+
+// Win check
+function checkWin() {
+  return robbers.every(r => r.caught);
+}
+
+// Game loop
+function gameLoop() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(gameOver){
+    ctx.fillStyle = "white";
+    ctx.font = "50px Arial";
+    ctx.fillText("Detected! Game Over", canvas.width/2 - 200, canvas.height/2);
+    return;
+  }
+
+  if(checkWin()){
+    ctx.fillStyle = "white";
+    ctx.font = "50px Arial";
+    ctx.fillText("All Robbers Caught!", canvas.width/2 - 200, canvas.height/2);
+    return;
+  }
+
+  movePlayer();
+  drawPlayer();
+  drawRobbers();
+  drawGuards();
+  catchRobbers();
+  checkDetection();
+
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+
+</body>
+</html>
